@@ -1,0 +1,2009 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  ShoppingBag, Menu, X, Instagram, Shield, 
+  Bell, CheckCircle, Clock, FileText, Download, 
+  Upload, Trash2, Edit3, Settings, DollarSign, 
+  MessageSquare, UserCheck, Eye, EyeOff, Lock, 
+  Unlock, Send, RefreshCw, Volume2, VolumeX, Sparkles, 
+  Check, AlertCircle, ChevronRight, ArrowUpRight, 
+  Plus, Calendar, CreditCard, Award, HelpCircle
+} from 'lucide-react';
+
+export default function App() {
+  // Navigation & Role State
+  const [activeTab, setActiveTab] = useState('shop'); // 'shop', 'studio', 'reels', 'reviews'
+  const [role, setRole] = useState(() => sessionStorage.getItem('dje_role') || 'consumer'); // 'consumer' | 'admin'
+  const [adminPassInput, setAdminPassInput] = useState('');
+  const [showAdminPassModal, setShowAdminPassModal] = useState(false);
+  const [showAdminConsole, setShowAdminConsole] = useState(false);
+  const [adminTab, setAdminTab] = useState('dashboard'); // 'dashboard', 'revenue', 'submissions', 'reviews', 'products'
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
+
+  // Audio state
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('dje_sound') !== 'false');
+  const audioCtxRef = useRef(null);
+
+  // Drawer / Modal states
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [cart, setCart] = useState([]);
+  const [showCartDrawer, setShowCartDrawer] = useState(false);
+  const [selectedProductForDetail, setSelectedProductForDetail] = useState(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null); // {code, discountPercent}
+  const [coupons, setCoupons] = useState([
+    { id: 'wel2026', code: 'DJE2026', title: '웰컴 10% 할인 쿠폰', discount: 10, expiry: '2026-12-31', used: false },
+    { id: 'att15', code: 'ATTEND15', title: '출석체크 15% 쿠폰', discount: 15, expiry: '2026-06-30', used: false }
+  ]);
+  const [showInstaModal, setShowInstaModal] = useState(false);
+  const [instaCopied, setInstaCopied] = useState(false);
+  const [showTrendingModal, setShowTrendingModal] = useState(false);
+  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
+  const [attendanceChecked, setAttendanceChecked] = useState(false);
+  const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
+  const [couponNotification, setCouponNotification] = useState({ show: false, title: '', desc: '' });
+
+  // Notifications state
+  const [notifications, setNotifications] = useState([
+    { id: 1, title: '신규 디자인 제출', desc: '소비자님이 커스텀 PSD 파일을 업로드했습니다.', time: '방금 전', read: false },
+    { id: 2, title: '신규 주문 접수', desc: '[대전 엑스포 타워 블랙 후디] 1건 결제 완료', time: '10분 전', read: false }
+  ]);
+
+  // Submissions state
+  const [submissions, setSubmissions] = useState([
+    { id: 'SUB-9021', name: '김대전', title: '한빛탑 네온 컬러웨이', type: 'psd', date: '2026-03-30', status: '검토중', feedback: '', size: '14.2 MB' },
+    { id: 'SUB-8842', name: '이한밭', title: '갑천 리플렉티브 변형 도안', type: 'ai', date: '2026-03-29', status: '승인됨', feedback: '완벽합니다! 바로 샘플 제작 들어갑니다.', size: '28.5 MB' }
+  ]);
+
+  // Reviews state
+  const [reviews, setReviews] = useState([
+    { id: 1, author: '한밭대생', product: '대전 엑스포 타워 블랙 후디', rating: 5, text: '원단 두께감도 좋고 한빛탑 자수가 진짜 스트릿 감성 쩔어요!', date: '2026-03-28', reply: '감사합니다 대전의 orgullo! 멋지게 입으세요 🔥', hidden: false },
+    { id: 2, author: '꿈돌이사랑', product: '꿈돌이 빈티지 티셔츠', rating: 5, text: '카메라 든 꿈돌이 너무 귀여워요. 프린팅도 빈티지해서 레트로 룩에 딱이에요.', date: '2026-03-27', reply: '', hidden: false }
+  ]);
+  const [newReviewText, setNewReviewText] = useState('');
+  const [newReviewAuthor, setNewReviewAuthor] = useState('');
+  const [newReviewRating, setNewReviewRating] = useState(5);
+  const [newReviewProduct, setNewReviewProduct] = useState('대전 엑스포 타워 블랙 후디');
+
+  // Products Data State (Admin Editable)
+  const [products, setProducts] = useState([
+    {
+      id: 1,
+      name: '대전 엑스포 타워 블랙 후디',
+      price: 68000,
+      tag: 'BEST SELLER',
+      category: 'HOODIE',
+      description: '헤비웨이트 코튼 100% 원단으로 제작된 프리미엄 블랙 후디. 전면 한빛탑과 엑스포 과학공원 그래픽 라인 아트.',
+      stock: 42,
+      customImage: null // null means default SVG mock
+    },
+    {
+      id: 2,
+      name: '갑천 리플렉티브 데님 자켓',
+      price: 118000,
+      tag: 'LIMITED',
+      category: 'JACKET',
+      description: '갑천의 유려한 수변 지형도를 등판 리플렉티브(반사) 실크스크린으로 프린트한 유니크 워싱 데님 자켓.',
+      stock: 15,
+      customImage: null
+    },
+    {
+      id: 3,
+      name: '꿈돌이 빈티지 티셔츠',
+      price: 42000,
+      tag: 'NEW',
+      category: 'TEE',
+      description: '90년대 감성을 담은 크림 워시드 컬러 티셔츠. 아날로그 카메라를 든 레트로 꿈돌이 캐릭터 그래픽.',
+      stock: 89,
+      customImage: null
+    },
+    {
+      id: 4,
+      name: '한밭수목원 라인아트 후디',
+      price: 68000,
+      tag: 'STREET',
+      category: 'HOODIE',
+      description: '자연과 도시의 공존을 표현한 세이지 그린 컬러 후디. 수목원 온실 돔 구조물 미니멀 화이트 라인 아트.',
+      stock: 31,
+      customImage: null
+    }
+  ]);
+
+  // Product Image Editor Modal State
+  const [editingProduct, setEditingProduct] = useState(null); // product object or null
+  const [editorZoom, setEditorZoom] = useState(1);
+  const [editorOffsetX, setEditorOffsetX] = useState(0);
+  const [editorOffsetY, setEditorOffsetY] = useState(0);
+  const [editorBrightness, setEditorBrightness] = useState(100);
+  const [editorContrast, setEditorContrast] = useState(100);
+  const [editorSaturate, setEditorSaturate] = useState(100);
+  const [editorBgColor, setEditorBgColor] = useState('#f8fafc');
+  const [editorBadgeText, setEditorBadgeText] = useState('');
+
+  // Consumer Studio Design Upload State
+  const [selectedFileMeta, setSelectedFileMeta] = useState(null);
+  const [designTitleInput, setDesignTitleInput] = useState('');
+  const [designNotesInput, setDesignNotesInput] = useState('');
+
+  // Revenue Stats State
+  const [revenueData, setRevenueData] = useState({
+    daily: [
+      { day: '월', amount: 340000 },
+      { day: '화', amount: 520000 },
+      { day: '수', amount: 480000 },
+      { day: '목', amount: 690000 },
+      { day: '금', amount: 940000 },
+      { day: '토', amount: 1450000 },
+      { day: '일', amount: 1280000 }
+    ],
+    monthly: [
+      { month: '1월', amount: 12400000 },
+      { month: '2월', amount: 15800000 },
+      { month: '3월', amount: 19200000 }
+    ]
+  });
+
+  // Anti-Edit Consumer Protection Effect
+  useEffect(() => {
+    if (role === 'consumer') {
+      const handleContextMenu = (e) => e.preventDefault();
+      const handleKeyDown = (e) => {
+        if (
+          e.key === 'F12' ||
+          (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.toUpperCase())) ||
+          (e.ctrlKey && ['U', 'S'].includes(e.toUpperCase()))
+        ) {
+          e.preventDefault();
+          showToast('소비자 모드에서는 개발자 도구 및 소스보기가 제한됩니다.', 'warning');
+        }
+      };
+      window.addEventListener('contextmenu', handleContextMenu);
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('contextmenu', handleContextMenu);
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [role]);
+
+  // Audio Chime Generator (Web Audio API)
+  const getAudioContext = () => {
+    if (!audioCtxRef.current) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioCtxRef.current = new AudioContext();
+      }
+    }
+    return audioCtxRef.current;
+  };
+
+  const playCouponSound = () => {
+    if (!soundEnabled) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.12, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.35);
+      });
+    } catch (err) {
+      console.log('Audio autoplay blocked or unsupported', err);
+    }
+  };
+
+  // Welcome coupon notification on load
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      triggerCouponAlert('🎉 [DJe_Leeno] 가입 환영 쿠폰 발급!', '결제 시 DJE2026 코드를 입력하면 10% 할인됩니다.');
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const triggerCouponAlert = (title, desc) => {
+    playCouponSound();
+    setCouponNotification({ show: true, title, desc });
+    setTimeout(() => {
+      setCouponNotification(prev => ({ ...prev, show: false }));
+    }, 5000);
+  };
+
+  const showToast = (message, type = 'success') => {
+    setToast({ show: true, message, type });
+    setTimeout(() => {
+      setToast({ show: false, message: '', type: 'success' });
+    }, 3500);
+  };
+
+  const pushNotification = (title, desc) => {
+    const newNotif = {
+      id: Date.now(),
+      title,
+      desc,
+      time: '방금 전',
+      read: false
+    };
+    setNotifications(prev => [newNotif, ...prev]);
+  };
+
+  // Admin Login Handler
+  const handleAdminLogin = (e) => {
+    e.preventDefault();
+    if (adminPassInput.trim() === 'wsm131619') {
+      setRole('admin');
+      sessionStorage.setItem('dje_role', 'admin');
+      setShowAdminPassModal(false);
+      setAdminPassInput('');
+      setShowAdminConsole(true);
+      showToast('총관리자(wsm131619)로 로그인되었습니다.', 'success');
+      playCouponSound();
+    } else {
+      showToast('관리자 번호가 올바르지 않습니다.', 'error');
+    }
+  };
+
+  const handleLogoutAdmin = () => {
+    setRole('consumer');
+    sessionStorage.setItem('dje_role', 'consumer');
+    setShowAdminConsole(false);
+    setLogoutConfirm(false);
+    showToast('관리자 모드에서 로그아웃되었습니다.', 'success');
+  };
+
+  // Cart Handlers
+  const addToCart = (product) => {
+    setCart(prev => {
+      const existing = prev.find(item => item.id === product.id);
+      if (existing) {
+        return prev.map(item => item.id === product.id ? { ...item, qty: item.qty + 1 } : item);
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+    showToast(`"${product.name}" 상품이 장바구니에 담겼습니다.`);
+    playCouponSound();
+  };
+
+  const updateCartQty = (id, delta) => {
+    setCart(prev => prev.map(item => {
+      if (item.id === id) {
+        const nextQty = item.qty + delta;
+        return nextQty > 0 ? { ...item, qty: nextQty } : null;
+      }
+      return item;
+    }).filter(Boolean));
+  };
+
+  const removeFromCart = (id) => {
+    setCart(prev => prev.filter(item => item.id !== id));
+    showToast('상품을 장바구니에서 삭제했습니다.', 'warning');
+  };
+
+  const calculateCartTotal = () => {
+    const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const discountRate = appliedCoupon ? appliedCoupon.discount : 0;
+    const discountAmount = Math.floor(subtotal * (discountRate / 100));
+    return { subtotal, discountAmount, total: subtotal - discountAmount };
+  };
+
+  // Apply Coupon
+  const handleApplyCoupon = () => {
+    const found = coupons.find(c => c.code.toUpperCase() === couponCodeInput.trim().toUpperCase());
+    if (!found) {
+      showToast('유효하지 않은 쿠폰 코드입니다.', 'error');
+      return;
+    }
+    if (found.used) {
+      showToast('이미 사용 완료된 쿠폰입니다.', 'warning');
+      return;
+    }
+    setAppliedCoupon({ code: found.code, discount: found.discount });
+    showToast(`${found.title} (${found.discount}% 할인) 적용 완료!`);
+    playCouponSound();
+    setCouponCodeInput('');
+  };
+
+  // Checkout Handler
+  const handleCheckoutSubmit = (e) => {
+    e.preventDefault();
+    const { total } = calculateCartTotal();
+    const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+    
+    // Add to revenue (simulate today's sales increase)
+    setRevenueData(prev => {
+      const updatedDaily = [...prev.daily];
+      updatedDaily[updatedDaily.length - 1].amount += total;
+      return { ...prev, daily: updatedDaily };
+    });
+
+    pushNotification('신규 주문 완료', `주문번호 ${orderId} (${total.toLocaleString()}원) 결제가 완료되었습니다.`);
+    setCart([]);
+    setShowPaymentModal(false);
+    setShowCartDrawer(false);
+    showToast(`주문이 성공적으로 완료되었습니다! (주문번호: ${orderId})`);
+    playCouponSound();
+  };
+
+  // Consumer File Upload Handler
+  const handleSelectUploadFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setSelectedFileMeta({
+        fileName: file.name,
+        fileSize: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
+        fileType: ext,
+        previewDataUrl: ['png', 'jpg', 'jpeg', 'svg'].includes(ext) ? event.target.result : null
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitDesign = (e) => {
+    e.preventDefault();
+    if (!selectedFileMeta) {
+      showToast('업로드할 디자인 파일이나 도안을 선택해주세요.', 'error');
+      return;
+    }
+    const newSub = {
+      id: 'SUB-' + Math.floor(1000 + Math.random() * 9000),
+      name: '소비자님',
+      title: designTitleInput.trim() || selectedFileMeta.fileName,
+      type: selectedFileMeta.fileType,
+      date: new Date().toISOString().split('T')[0],
+      status: '검토중',
+      feedback: '',
+      size: selectedFileMeta.fileSize
+    };
+    setSubmissions(prev => [newSub, ...prev]);
+    pushNotification('신규 디자인 시안 제출', `${newSub.name}님이 "${newSub.title}" 도안을 제출했습니다.`);
+    showToast('디자인 도안이 관리자에게 성공적으로 제출되었습니다!');
+    playCouponSound();
+    setSelectedFileMeta(null);
+    setDesignTitleInput('');
+    setDesignNotesInput('');
+  };
+
+  // Download Photoshop / Illustrator / PNG Templates
+  const downloadTemplatePackage = (type) => {
+    const filename = `DJe_Leeno_Garment_Template_${type.toUpperCase()}.${type === 'psd' ? 'psd' : type === 'ai' ? 'ai' : 'png'}`;
+    const blob = new Blob([`DJe_Leeno Streetwear Template - ${type.toUpperCase()} Format\nOfficial Daejeon Archive Design Canvas\nResolution: 300 DPI\nColor Mode: CMYK/RGB`], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${type.toUpperCase()} 도안 파일 다운로드가 시작되었습니다.`);
+  };
+
+  // Admin Product Image Editor Save
+  const handleSaveProductEdit = () => {
+    if (!editingProduct) return;
+    setProducts(prev => prev.map(p => {
+      if (p.id === editingProduct.id) {
+        return {
+          ...p,
+          customImage: editingProduct.customImage || null
+        };
+      }
+      return p;
+    }));
+    setEditingProduct(null);
+    showToast('상품 이미지가 성공적으로 업데이트되어 소비자 화면에 반영되었습니다.');
+    playCouponSound();
+  };
+
+  // Render Garment Default Mockup (Inline SVG with Daejeon Theme)
+  const renderGarmentSvg = (productId, customImgUrl) => {
+    if (customImgUrl) {
+      return (
+        <img 
+          src={customImgUrl} 
+          alt="Product Custom" 
+          className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+          style={{
+            filter: `brightness(${editorBrightness}%) contrast(${editorContrast}%) saturate(${editorSaturate}%)`
+          }}
+        />
+      );
+    }
+
+    // Default high-end flat-lay SVG illustrations for Daejeon Archive
+    if (productId === 1) {
+      return (
+        <svg viewBox="0 0 400 500" className="w-full h-full object-contain p-6 bg-zinc-950 text-white">
+          <path d="M120 80 Q200 40 280 80 L310 160 Q340 180 330 220 L310 440 Q305 470 270 470 L130 470 Q95 470 90 440 L70 220 Q60 180 90 160 Z" fill="#18181b" stroke="#3f3f46" strokeWidth="2"/>
+          {/* Hood */}
+          <path d="M150 80 Q200 20 250 80 Q250 140 200 140 Q150 140 150 80 Z" fill="#27272a"/>
+          {/* Graphic: Hanbit Tower */}
+          <g transform="translate(140, 200) scale(0.65)" stroke="#ffffff" strokeWidth="2.5" fill="none">
+            <path d="M60 180 L60 80 Q60 40 75 20 Q90 40 90 80 L90 180" />
+            <circle cx="75" cy="20" r="8" fill="#ffffff" />
+            <path d="M40 180 L110 180 M30 220 L120 220" />
+            <path d="M45 220 Q75 140 105 220" />
+          </g>
+          <text x="200" y="380" textAnchor="middle" fill="#a1a1aa" fontSize="11" fontFamily="monospace" letterSpacing="2">DAEJEON EXPO TOWER</text>
+          <text x="200" y="400" textAnchor="middle" fill="#71717a" fontSize="9" fontFamily="sans-serif">EST. 1993 · DJe_Leeno</text>
+        </svg>
+      );
+    } else if (productId === 2) {
+      return (
+        <svg viewBox="0 0 400 500" className="w-full h-full object-contain p-6 bg-blue-900 text-white">
+          <path d="M110 90 Q200 50 290 90 L320 180 L300 450 L100 450 L80 180 Z" fill="#1e3a8a" stroke="#3b82f6" strokeWidth="2"/>
+          <path d="M110 90 L290 90 L290 170 L110 170 Z" fill="#475569"/>
+          {/* Gapcheon Map Graphic */}
+          <rect x="110" y="200" width="180" height="180" fill="#0f172a" stroke="#60a5fa" strokeWidth="1.5" rx="4"/>
+          <path d="M130 220 Q180 260 150 320 T260 360" stroke="#93c5fd" strokeWidth="3" fill="none"/>
+          <text x="200" y="405" textAnchor="middle" fill="#93c5fd" fontSize="11" fontFamily="sans-serif" fontWeight="bold" letterSpacing="1">GAPCHEON RIVER</text>
+        </svg>
+      );
+    } else if (productId === 3) {
+      return (
+        <svg viewBox="0 0 400 500" className="w-full h-full object-contain p-6 bg-amber-50 text-stone-900">
+          <path d="M120 70 Q200 50 280 70 L320 150 L300 460 L100 460 L80 150 Z" fill="#fef3c7" stroke="#d97706" strokeWidth="1.5"/>
+          {/* Kumdori Mascot Graphic */}
+          <circle cx="200" cy="230" r="55" fill="#facc15" stroke="#ca8a04" strokeWidth="2"/>
+          <circle cx="185" cy="220" r="5" fill="#1c1917"/>
+          <circle cx="215" cy="220" r="5" fill="#1c1917"/>
+          <path d="M195 240 Q200 250 205 240" stroke="#1c1917" strokeWidth="2" fill="none"/>
+          <text x="200" y="330" textAnchor="middle" fill="#b45309" fontSize="16" fontFamily="sans-serif" fontWeight="bold" letterSpacing="2">KUMDORI</text>
+          <text x="200" y="355" textAnchor="middle" fill="#78716c" fontSize="10" fontFamily="sans-serif">VINTAGE PHOTO STUDIO</text>
+        </svg>
+      );
+    } else {
+      return (
+        <svg viewBox="0 0 400 500" className="w-full h-full object-contain p-6 bg-emerald-950 text-white">
+          <path d="M120 80 Q200 40 280 80 L310 160 L300 440 L100 440 L90 160 Z" fill="#064e3b" stroke="#059669" strokeWidth="2"/>
+          <path d="M150 80 Q200 20 250 80 Q250 140 200 140 Q150 140 150 80 Z" fill="#022c22"/>
+          {/* Arboretum Dome Graphic */}
+          <path d="M150 310 Q200 240 250 310 Z" fill="none" stroke="#6ee7b7" strokeWidth="2"/>
+          <line x1="200" y1="240" x2="200" y2="310" stroke="#6ee7b7" strokeWidth="1.5" strokeDasharray="3 3"/>
+          <path d="M130 310 L270 310" stroke="#6ee7b7" strokeWidth="2"/>
+          <text x="200" y="355" textAnchor="middle" fill="#a7f3d0" fontSize="12" fontFamily="sans-serif" fontWeight="bold" letterSpacing="1">한밭수목원</text>
+          <text x="200" y="375" textAnchor="middle" fill="#6ee7b7" fontSize="9" fontFamily="monospace">HANBAT ARBORETUM</text>
+        </svg>
+      );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-zinc-900 font-sans selection:bg-black selection:text-white relative">
+      {/* Google Fonts Injection */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        .font-graffiti { font-family: 'Permanent Marker', cursive; }
+        body { font-family: 'Noto Sans KR', sans-serif; }
+      `}</style>
+
+      {/* Top Coupon Notification Banner */}
+      {couponNotification.show && (
+        <div className="fixed top-5 left-0 w-full flex justify-center z-50 pointer-events-none px-4">
+          <aside aria-label="쿠폰 알림" className="pointer-events-auto w-full max-w-md px-4 py-3 bg-gray-900 text-white rounded-xl shadow-2xl flex items-center justify-between animate-bounce">
+            <div className="flex items-center gap-3">
+              <Sparkles className="w-6 h-6 text-amber-400 shrink-0" />
+              <div>
+                <p className="font-bold text-sm">{couponNotification.title}</p>
+                <p className="text-xs text-zinc-300">{couponNotification.desc}</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => setCouponNotification(prev => ({ ...prev, show: false }))} 
+              className="text-zinc-400 hover:text-white p-1"
+              aria-label="알림 닫기"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </aside>
+        </div>
+      )}
+
+      {/* Toast Message */}
+      {toast.show && (
+        <div className="fixed bottom-6 left-0 w-full flex justify-center z-50 pointer-events-none px-4">
+          <div className={`pointer-events-auto px-5 py-3 rounded-xl shadow-2xl text-white text-sm flex items-center gap-3 transition-all animate-slide-in ${
+            toast.type === 'error' ? 'bg-red-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-zinc-900'
+          }`}>
+            {toast.type === 'error' ? <AlertCircle className="w-5 h-5" /> : <CheckCircle className="w-5 h-5" />}
+            <span>{toast.message}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Mode Active Slim Bar */}
+      {role === 'admin' && (
+        <header className="bg-zinc-900 text-white text-xs py-2 px-4 flex items-center justify-between z-40 sticky top-0 border-b border-zinc-800">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span className="font-bold tracking-wider">ADMIN MODE ACTIVE</span>
+            <span className="text-zinc-400">| 총관리자 권한으로 접속 중입니다</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={() => setShowAdminConsole(true)} 
+              className="bg-emerald-600 hover:bg-emerald-500 px-3 py-1 rounded text-white font-medium transition"
+            >
+              관리자 콘솔 열기
+            </button>
+            <button 
+              onClick={() => setLogoutConfirm(true)} 
+              className="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded text-zinc-300 hover:text-white transition"
+            >
+              로그아웃
+            </button>
+          </div>
+        </header>
+      )}
+
+      {/* Main Navbar */}
+      <header className="sticky top-0 bg-white/90 backdrop-blur-md z-30 border-b border-zinc-100 transition-all">
+        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+          <div className="flex items-center gap-8">
+            <h1 
+              onClick={() => setActiveTab('shop')} 
+              className="text-3xl sm:text-4xl font-graffiti tracking-wider cursor-pointer hover:opacity-80 transition"
+            >
+              DJe_Leeno
+            </h1>
+            <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-600">
+              <button 
+                onClick={() => setActiveTab('shop')} 
+                className={`hover:text-black transition ${activeTab === 'shop' ? 'text-black font-bold border-b-2 border-black pb-1' : ''}`}
+              >
+                SHOP
+              </button>
+              <button 
+                onClick={() => setActiveTab('studio')} 
+                className={`hover:text-black transition ${activeTab === 'studio' ? 'text-black font-bold border-b-2 border-black pb-1' : ''}`}
+              >
+                커스텀 디자인 스튜디오
+              </button>
+              <button 
+                onClick={() => setActiveTab('reels')} 
+                className={`hover:text-black transition ${activeTab === 'reels' ? 'text-black font-bold border-b-2 border-black pb-1' : ''}`}
+              >
+                릴스 룩북
+              </button>
+              <button 
+                onClick={() => setActiveTab('reviews')} 
+                className={`hover:text-black transition ${activeTab === 'reviews' ? 'text-black font-bold border-b-2 border-black pb-1' : ''}`}
+              >
+                리뷰
+              </button>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Audio Toggle */}
+            <button 
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                localStorage.setItem('dje_sound', next);
+                showToast(next ? '알림음이 켜졌습니다.' : '알림음이 꺼졌습니다.', 'warning');
+              }}
+              className="p-2 rounded-full hover:bg-zinc-100 text-zinc-700 transition"
+              title={soundEnabled ? '알림음 켜짐' : '알림음 꺼짐'}
+              aria-label="알림음 토글"
+            >
+              {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+            </button>
+
+            {/* Cart Button */}
+            <button 
+              onClick={() => setShowCartDrawer(true)} 
+              className="relative p-2 rounded-full hover:bg-zinc-100 text-zinc-900 transition"
+              aria-label="장바구니 보기"
+            >
+              <ShoppingBag className="w-6 h-6" />
+              {cart.length > 0 && (
+                <span className="absolute top-0 right-0 w-5 h-5 bg-black text-white text-xs rounded-full flex items-center justify-center font-bold">
+                  {cart.reduce((sum, item) => sum + item.qty, 0)}
+                </span>
+              )}
+            </button>
+
+            {/* Admin Toggle / Login Button */}
+            {role === 'consumer' ? (
+              <button 
+                onClick={() => setShowAdminPassModal(true)} 
+                className="hidden sm:flex items-center gap-1.5 text-xs bg-zinc-100 hover:bg-zinc-200 text-zinc-800 px-3 py-2 rounded-lg font-medium transition"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>관리자 모드</span>
+              </button>
+            ) : (
+              <button 
+                onClick={() => setShowAdminConsole(true)} 
+                className="hidden sm:flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg font-medium transition"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>관리자 콘솔</span>
+              </button>
+            )}
+
+            {/* Hamburger Mobile Menu */}
+            <button 
+              onClick={() => setIsDrawerOpen(true)} 
+              className="p-2 rounded-full hover:bg-zinc-100 md:hidden text-zinc-900 transition"
+              aria-label="메뉴 열기"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="max-w-7xl mx-auto px-6 py-12">
+        {activeTab === 'shop' && (
+          <div className="space-y-16 animate-fade-in">
+            {/* Hero Section */}
+            <section className="text-center py-16 px-4 bg-zinc-50 rounded-3xl border border-zinc-100 relative overflow-hidden">
+              <div className="absolute inset-0 opacity-5 bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:16px_16px]"></div>
+              <div className="relative z-10 max-w-2xl mx-auto space-y-6">
+                <span className="inline-block bg-black text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">
+                  Daejeon Archive 2026
+                </span>
+                <h2 className="text-4xl sm:text-6xl font-black tracking-tight leading-tight">
+                  대전의 헤리티지를<br />스트릿 무드로 재해석하다
+                </h2>
+                <p className="text-zinc-600 text-sm sm:text-base leading-relaxed">
+                  한빛탑, 갑천, 꿈돌이, 한밭수목원. 우리가 살아가는 도시 대전의 숨은 아카이브를 프리미엄 스트릿웨어로 만나보세요.
+                </p>
+                <div className="flex justify-center gap-4 pt-4">
+                  <button 
+                    onClick={() => setActiveTab('studio')}
+                    className="bg-black text-white px-6 py-3 rounded-xl font-medium text-sm hover:bg-zinc-800 transition shadow-lg flex items-center gap-2"
+                  >
+                    <span>커스텀 디자인 제작하기</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button 
+                    onClick={() => setShowTrendingModal(true)}
+                    className="bg-white border border-zinc-200 text-zinc-900 px-6 py-3 rounded-xl font-medium text-sm hover:bg-zinc-50 transition flex items-center gap-2"
+                  >
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    <span>오늘의 인기 코디</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Shop Section Grid */}
+            <section id="shop-section" className="space-y-8">
+              <div className="flex items-end justify-between">
+                <div>
+                  <h3 className="text-2xl font-black tracking-tight">SHOP PRODUCTS</h3>
+                  <p className="text-zinc-500 text-sm">모든 제품은 엄선된 고밀도 프리미엄 원단으로 제작됩니다.</p>
+                </div>
+                {role === 'admin' && (
+                  <button 
+                    onClick={() => setShowAdminConsole(true)}
+                    className="text-xs bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 hover:bg-emerald-200 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>상품 및 이미지 관리</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                {products.map(product => (
+                  <div key={product.id} className="group flex flex-col bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
+                    {/* Product Image Frame */}
+                    <div className="relative aspect-[4/5] bg-zinc-100 overflow-hidden cursor-pointer" onClick={() => setSelectedProductForDetail(product)}>
+                      <span className="absolute top-3 left-3 z-10 bg-black text-white text-[10px] font-bold px-2.5 py-1 rounded uppercase tracking-wider">
+                        {product.tag}
+                      </span>
+                      {role === 'admin' && (
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingProduct(product);
+                          }}
+                          className="absolute top-3 right-3 z-20 bg-emerald-600 hover:bg-emerald-500 text-white p-2 rounded-lg shadow-md transition"
+                          title="관리자 상품 이미지 편집"
+                          aria-label={`${product.name} 이미지 편집`}
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                      )}
+                      <div className="w-full h-full">
+                        {renderGarmentSvg(product.id, product.customImage)}
+                      </div>
+                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                        <span className="bg-white text-black font-bold text-xs px-4 py-2 rounded-lg shadow-lg transform translate-y-2 group-hover:translate-y-0 transition">
+                          상세보기 & 구매
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Product Info */}
+                    <div className="p-5 flex flex-col flex-grow justify-between space-y-4">
+                      <div className="space-y-1 cursor-pointer" onClick={() => setSelectedProductForDetail(product)}>
+                        <h4 className="font-bold text-zinc-900 group-hover:text-zinc-600 transition">{product.name}</h4>
+                        <p className="text-xs text-zinc-500 line-clamp-2">{product.description}</p>
+                      </div>
+                      <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
+                        <span className="font-black text-lg">{product.price.toLocaleString()}원</span>
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={() => addToCart(product)}
+                            className="bg-zinc-100 hover:bg-black hover:text-white text-zinc-900 p-2.5 rounded-xl transition"
+                            title="장바구니 담기"
+                            aria-label={`${product.name} 장바구니 담기`}
+                          >
+                            <ShoppingBag className="w-4 h-4" />
+                          </button>
+                          <button 
+                            onClick={() => {
+                              addToCart(product);
+                              setShowPaymentModal(true);
+                            }}
+                            className="bg-black hover:bg-zinc-800 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition"
+                          >
+                            바로구매
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'studio' && (
+          <div className="space-y-12 animate-fade-in max-w-4xl mx-auto">
+            <div className="text-center space-y-4">
+              <span className="bg-zinc-900 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">
+                Custom Design Studio
+              </span>
+              <h2 className="text-3xl sm:text-5xl font-black tracking-tight">나만의 대전 아카이브 의류 만들기</h2>
+              <p className="text-zinc-600 text-sm sm:text-base max-w-xl mx-auto">
+                포토샵 또는 일러스트레이터로 도안을 디자인하고 파일을 업로드하세요. 관리자가 검토 후 세상에 하나뿐인 커스텀 의류 제작을 도와드립니다.
+              </p>
+            </div>
+
+            {/* Step 1: Download Templates */}
+            <div className="bg-zinc-50 border border-zinc-200 p-8 rounded-3xl space-y-6">
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm">1</span>
+                <div>
+                  <h3 className="font-bold text-lg">포토샵 / 일러스트 도안 다운로드</h3>
+                  <p className="text-xs text-zinc-500">DJe_Leeno 공식 의류 핏 및 가이드라인이 포함된 템플릿입니다.</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <button 
+                  onClick={() => downloadTemplatePackage('psd')}
+                  className="bg-white hover:bg-zinc-900 hover:text-white border border-zinc-300 p-4 rounded-2xl flex items-center justify-between transition group shadow-sm"
+                >
+                  <div className="text-left">
+                    <p className="font-bold text-sm">Photoshop (PSD)</p>
+                    <p className="text-[10px] text-zinc-400 group-hover:text-zinc-300">레이어 분할 템플릿</p>
+                  </div>
+                  <Download className="w-5 h-5 text-zinc-400 group-hover:text-white" />
+                </button>
+                <button 
+                  onClick={() => downloadTemplatePackage('ai')}
+                  className="bg-white hover:bg-zinc-900 hover:text-white border border-zinc-300 p-4 rounded-2xl flex items-center justify-between transition group shadow-sm"
+                >
+                  <div className="text-left">
+                    <p className="font-bold text-sm">Illustrator (AI)</p>
+                    <p className="text-[10px] text-zinc-400 group-hover:text-zinc-300">벡터 아웃라인 도안</p>
+                  </div>
+                  <Download className="w-5 h-5 text-zinc-400 group-hover:text-white" />
+                </button>
+                <button 
+                  onClick={() => downloadTemplatePackage('png')}
+                  className="bg-white hover:bg-zinc-900 hover:text-white border border-zinc-300 p-4 rounded-2xl flex items-center justify-between transition group shadow-sm"
+                >
+                  <div className="text-left">
+                    <p className="font-bold text-sm">PNG Mockup</p>
+                    <p className="text-[10px] text-zinc-400 group-hover:text-zinc-300">고해상도 투명 배경</p>
+                  </div>
+                  <Download className="w-5 h-5 text-zinc-400 group-hover:text-white" />
+                </button>
+              </div>
+            </div>
+
+            {/* Step 2: Upload Finished File */}
+            <form onSubmit={handleSubmitDesign} className="bg-white border border-zinc-200 p-8 rounded-3xl space-y-6 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm">2</span>
+                <div>
+                  <h3 className="font-bold text-lg">완성된 디자인 파일 제출하기</h3>
+                  <p className="text-xs text-zinc-500">작업하신 파일(.psd, .ai, .png, .svg 등)을 업로드하면 관리자에게 실시간 알림이 전송됩니다.</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-2">디자인 타이틀</label>
+                  <input 
+                    type="text" 
+                    value={designTitleInput}
+                    onChange={(e) => setDesignTitleInput(e.target.value)}
+                    placeholder="예: 갑천 야경 네온 후디 커스텀"
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-zinc-300 focus:outline-none focus:border-black text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-2">디자인 파일 업로드</label>
+                  <div className="border-2 border-dashed border-zinc-300 hover:border-black rounded-2xl p-8 text-center transition bg-zinc-50 cursor-pointer relative">
+                    <input 
+                      type="file" 
+                      onChange={handleSelectUploadFile}
+                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                    />
+                    <div className="space-y-2 pointer-events-none">
+                      <Upload className="w-8 h-8 text-zinc-400 mx-auto" />
+                      <p className="font-bold text-sm">
+                        {selectedFileMeta ? selectedFileMeta.fileName : '파일을 드래그하거나 여기를 클릭하세요'}
+                      </p>
+                      <p className="text-xs text-zinc-400">지원 형식: PSD, AI, PNG, JPG, SVG, ZIP (최대 50MB)</p>
+                    </div>
+                  </div>
+                  {selectedFileMeta && selectedFileMeta.previewDataUrl && (
+                    <div className="mt-4 p-4 bg-zinc-100 rounded-xl flex items-center gap-4">
+                      <img src={selectedFileMeta.previewDataUrl} alt="Preview" className="w-16 h-16 object-cover rounded-lg border border-zinc-300" />
+                      <div>
+                        <p className="font-bold text-xs">{selectedFileMeta.fileName}</p>
+                        <p className="text-[10px] text-zinc-500">용량: {selectedFileMeta.fileSize} ({selectedFileMeta.fileType.toUpperCase()})</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-2">관리자 전달 사항 / 요청 메모</label>
+                  <textarea 
+                    rows="3"
+                    value={designNotesInput}
+                    onChange={(e) => setDesignNotesInput(e.target.value)}
+                    placeholder="원하시는 프린팅 위치, 컬러 톤, 사이즈 등을 자유롭게 적어주세요."
+                    className="w-full px-4 py-3 rounded-xl border border-zinc-300 focus:outline-none focus:border-black text-sm"
+                  ></textarea>
+                </div>
+              </div>
+
+              <button 
+                type="submit"
+                className="w-full bg-black hover:bg-zinc-800 text-white font-bold py-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2"
+              >
+                <Send className="w-4 h-4" />
+                <span>관리자에게 디자인 제출하기</span>
+              </button>
+            </form>
+          </div>
+        )}
+
+        {activeTab === 'reels' && (
+          <div className="space-y-8 animate-fade-in">
+            <div className="text-center space-y-3">
+              <span className="bg-zinc-900 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">
+                DJe_Leeno Reels Lookbook
+              </span>
+              <h2 className="text-3xl font-black tracking-tight">스트릿 아카이브 릴스 룩북</h2>
+              <p className="text-zinc-500 text-sm">대전 랜드마크에서 촬영한 룩북 숏폼 콘텐츠입니다.</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map(num => (
+                <div key={num} className="bg-zinc-900 text-white rounded-3xl aspect-[9/16] relative overflow-hidden flex flex-col justify-between p-6 shadow-xl group">
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 z-10"></div>
+                  <div className="absolute inset-0 bg-zinc-800 flex items-center justify-center text-zinc-600 font-mono text-xs">
+                    REELS VIDEO #{num}
+                  </div>
+                  <div className="relative z-20 flex justify-between items-center">
+                    <span className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold">#DJe_Leeno</span>
+                    <Instagram className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="relative z-20 space-y-2">
+                    <p className="font-bold text-sm">대전 엑스포 광장 나이트 룩북 #{num}</p>
+                    <p className="text-xs text-zinc-300">조회수 24.8K · 좋아요 3.2K</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'reviews' && (
+          <div className="space-y-10 animate-fade-in max-w-4xl mx-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-3xl font-black tracking-tight">CUSTOMER REVIEWS</h2>
+                <p className="text-zinc-500 text-sm">실제 구매 고객들의 생생한 리뷰와 공식 답변을 확인하세요.</p>
+              </div>
+            </div>
+
+            {/* Write Review Form */}
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (!newReviewAuthor.trim() || !newReviewText.trim()) {
+                showToast('작성자 이름과 리뷰 내용을 모두 입력해주세요.', 'error');
+                return;
+              }
+              const newRev = {
+                id: Date.now(),
+                author: newReviewAuthor.trim(),
+                product: newReviewProduct,
+                rating: Number(newReviewRating),
+                text: newReviewText.trim(),
+                date: new Date().toISOString().split('T')[0],
+                reply: '',
+                hidden: false
+              };
+              setReviews(prev => [newRev, ...prev]);
+              setNewReviewAuthor('');
+              setNewReviewText('');
+              showToast('소중한 리뷰가 등록되었습니다.');
+              playCouponSound();
+            }} className="bg-zinc-50 border border-zinc-200 p-6 rounded-3xl space-y-4">
+              <h3 className="font-bold text-base">리뷰 작성하기</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">작성자명</label>
+                  <input 
+                    type="text" 
+                    value={newReviewAuthor} 
+                    onChange={(e) => setNewReviewAuthor(e.target.value)} 
+                    placeholder="예: 대전패셔니스타"
+                    required
+                    className="w-full px-4 py-2.5 rounded-xl border border-zinc-300 text-sm bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">구매 상품 선택</label>
+                  <select 
+                    value={newReviewProduct} 
+                    onChange={(e) => setNewReviewProduct(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-zinc-300 text-sm bg-white"
+                  >
+                    {products.map(p => (
+                      <option key={p.id} value={p.name}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">평점 선택</label>
+                <select 
+                  value={newReviewRating} 
+                  onChange={(e) => setNewReviewRating(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-zinc-300 text-sm bg-white"
+                >
+                  <option value={5}>⭐⭐⭐⭐⭐ (5점)</option>
+                  <option value={4}>⭐⭐⭐⭐ (4점)</option>
+                  <option value={3}>⭐⭐⭐ (3점)</option>
+                  <option value={2}>⭐⭐ (2점)</option>
+                  <option value={1}>⭐ (1점)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">리뷰 내용</label>
+                <textarea 
+                  rows="3" 
+                  value={newReviewText} 
+                  onChange={(e) => setNewReviewText(e.target.value)} 
+                  placeholder="상품 착용감, 디자인 만족도 등을 자유롭게 남겨주세요."
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl border border-zinc-300 text-sm bg-white"
+                ></textarea>
+              </div>
+              <button type="submit" className="bg-black text-white px-6 py-3 rounded-xl font-bold text-xs hover:bg-zinc-800 transition">
+                리뷰 등록하기
+              </button>
+            </form>
+
+            {/* Review List */}
+            <div className="space-y-4">
+              {reviews.filter(r => !r.hidden || role === 'admin').map(rev => (
+                <div key={rev.id} className={`p-6 rounded-2xl border ${rev.hidden ? 'bg-zinc-100 border-zinc-300 opacity-60' : 'bg-white border-zinc-200'} space-y-3`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm">{rev.author}</span>
+                        <span className="text-xs text-zinc-400">| {rev.date}</span>
+                        {rev.hidden && <span className="bg-red-100 text-red-700 text-[10px] px-2 py-0.5 rounded font-bold">숨김처리됨</span>}
+                      </div>
+                      <p className="text-xs text-zinc-500 font-medium">{rev.product}</p>
+                    </div>
+                    <div className="text-amber-500 text-sm">
+                      {'⭐'.repeat(rev.rating)}
+                    </div>
+                  </div>
+                  <p className="text-sm text-zinc-800">{rev.text}</p>
+
+                  {/* Official Reply */}
+                  {rev.reply && (
+                    <div className="mt-3 p-4 bg-zinc-50 rounded-xl border border-zinc-200 text-xs space-y-1">
+                      <p className="font-bold text-black">💬 DJe_Leeno 공식 답변</p>
+                      <p className="text-zinc-600">{rev.reply}</p>
+                    </div>
+                  )}
+
+                  {/* Admin review controls */}
+                  {role === 'admin' && (
+                    <div className="pt-3 border-t border-zinc-100 flex items-center justify-end gap-3 text-xs">
+                      <button 
+                        onClick={() => {
+                          const replyText = prompt('공식 답변을 입력하세요:', rev.reply);
+                          if (replyText !== null) {
+                            setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, reply: replyText } : r));
+                            showToast('공식 답변이 등록되었습니다.');
+                          }
+                        }}
+                        className="text-blue-600 font-medium hover:underline"
+                      >
+                        {rev.reply ? '답변 수정' : '답변 달기'}
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setReviews(prev => prev.map(r => r.id === rev.id ? { ...r, hidden: !r.hidden } : r));
+                          showToast(rev.hidden ? '리뷰가 복원되었습니다.' : '리뷰가 숨김 처리되었습니다.');
+                        }}
+                        className="text-amber-600 font-medium hover:underline"
+                      >
+                        {rev.hidden ? '숨김 해제' : '숨기기'}
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setReviews(prev => prev.filter(r => r.id !== rev.id));
+                          showToast('리뷰가 삭제되었습니다.', 'warning');
+                        }}
+                        className="text-red-600 font-medium hover:underline"
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-zinc-900 text-zinc-400 py-16 px-6 mt-24 border-t border-zinc-800">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
+          <div className="space-y-4">
+            <h2 className="text-2xl font-graffiti text-white">DJe_Leeno</h2>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              대전의 헤리티지와 스트릿 컬처를 결합한 아카이브 브랜드. 세상에 단 하나뿐인 당신만의 감성을 제안합니다.
+            </p>
+          </div>
+          <div className="space-y-3 text-xs">
+            <p className="font-bold text-white uppercase tracking-wider">Customer Center</p>
+            <p>042-1993-2026</p>
+            <p>평일 10:00 - 18:00 (점심시간 12:00 - 13:00)</p>
+            <p>주말 및 공휴일 휴무</p>
+          </div>
+          <div className="space-y-3 text-xs">
+            <p className="font-bold text-white uppercase tracking-wider">Brand Info</p>
+            <p>브랜드: DJe_Leeno (대전레노 아카이브)</p>
+            <p>총관리자: @judungiori</p>
+            <p>대전광역시 유성구 엑스포로 1</p>
+          </div>
+          <div className="space-y-3 text-xs">
+            <p className="font-bold text-white uppercase tracking-wider">Quick Links</p>
+            <button onClick={() => setActiveTab('studio')} className="block hover:text-white transition">커스텀 디자인 스튜디오</button>
+            <button onClick={() => setShowInstaModal(true)} className="block hover:text-white transition">총관리자 인스타그램</button>
+            <button onClick={() => setShowAdminPassModal(true)} className="block hover:text-white transition">총관리자 로그인</button>
+          </div>
+        </div>
+        <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-zinc-800 flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-500">
+          <p>© 2026 DJe_Leeno Archive. All rights reserved.</p>
+          <p>Designed for Daejeon Street Culture.</p>
+        </div>
+      </footer>
+
+      {/* Bottom-Right Floating "총관리자" Button */}
+      <button 
+        onClick={() => setShowInstaModal(true)}
+        className="fixed bottom-6 right-6 z-40 bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 text-white px-5 py-3 rounded-full shadow-2xl hover:scale-105 transition flex items-center gap-2.5 font-bold text-xs"
+        aria-label="총관리자 인스타그램 문의"
+      >
+        <Instagram className="w-5 h-5" />
+        <span>총관리자 (@judungiori)</span>
+        <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
+      </button>
+
+      {/* Product Detail Modal */}
+      {selectedProductForDetail && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[90vh]">
+            <div className="w-full md:w-1/2 bg-zinc-100 relative aspect-[4/5] flex items-center justify-center">
+              <span className="absolute top-4 left-4 z-10 bg-black text-white text-xs font-bold px-3 py-1 rounded uppercase">
+                {selectedProductForDetail.tag}
+              </span>
+              {renderGarmentSvg(selectedProductForDetail.id, selectedProductForDetail.customImage)}
+            </div>
+            <div className="w-full md:w-1/2 p-8 flex flex-col justify-between space-y-6 overflow-y-auto">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">{selectedProductForDetail.category}</span>
+                  <button 
+                    onClick={() => setSelectedProductForDetail(null)}
+                    className="p-2 text-zinc-400 hover:text-black rounded-full"
+                    aria-label="모달 닫기"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+                <h3 className="text-2xl font-black">{selectedProductForDetail.name}</h3>
+                <p className="text-xl font-black">{selectedProductForDetail.price.toLocaleString()}원</p>
+                <p className="text-xs text-zinc-600 leading-relaxed">{selectedProductForDetail.description}</p>
+                <div className="p-4 bg-zinc-50 rounded-2xl space-y-2 text-xs text-zinc-600">
+                  <p className="font-bold text-black">📦 배송 및 재고 안내</p>
+                  <p>• 남은 수량: {selectedProductForDetail.stock}개 한정</p>
+                  <p>• 주문 후 평균 1~2일 내 우체국 택배 발송</p>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-4 border-t border-zinc-100">
+                <button 
+                  onClick={() => {
+                    addToCart(selectedProductForDetail);
+                    setSelectedProductForDetail(null);
+                  }}
+                  className="flex-1 bg-zinc-100 hover:bg-black hover:text-white text-zinc-900 py-3.5 rounded-xl font-bold text-xs transition"
+                >
+                  장바구니 담기
+                </button>
+                <button 
+                  onClick={() => {
+                    addToCart(selectedProductForDetail);
+                    setSelectedProductForDetail(null);
+                    setShowPaymentModal(true);
+                  }}
+                  className="flex-1 bg-black hover:bg-zinc-800 text-white py-3.5 rounded-xl font-bold text-xs transition"
+                >
+                  바로 구매하기
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cart & Checkout Drawer */}
+      {showCartDrawer && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fade-in">
+          <div className="bg-white w-full max-w-md h-full flex flex-col shadow-2xl justify-between">
+            <div className="p-6 border-b border-zinc-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="w-5 h-5" />
+                <h3 className="font-bold text-lg">장바구니 ({cart.reduce((sum, item) => sum + item.qty, 0)})</h3>
+              </div>
+              <button onClick={() => setShowCartDrawer(false)} className="p-2 text-zinc-400 hover:text-black">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="flex-grow overflow-y-auto p-6 space-y-4">
+              {cart.length === 0 ? (
+                <div className="text-center py-20 space-y-3 text-zinc-400">
+                  <ShoppingBag className="w-12 h-12 mx-auto stroke-1" />
+                  <p className="text-sm font-medium">장바구니가 비어 있습니다.</p>
+                </div>
+              ) : (
+                cart.map(item => (
+                  <div key={item.id} className="flex items-center gap-4 p-4 bg-zinc-50 rounded-2xl border border-zinc-200">
+                    <div className="w-16 h-16 bg-white rounded-xl overflow-hidden shrink-0 border border-zinc-200">
+                      {renderGarmentSvg(item.id, item.customImage)}
+                    </div>
+                    <div className="flex-grow">
+                      <h4 className="font-bold text-xs line-clamp-1">{item.name}</h4>
+                      <p className="text-xs font-black mt-1">{(item.price * item.qty).toLocaleString()}원</p>
+                      <div className="flex items-center gap-3 mt-2">
+                        <button onClick={() => updateCartQty(item.id, -1)} className="w-6 h-6 bg-white border border-zinc-300 rounded font-bold text-xs flex items-center justify-center">-</button>
+                        <span className="text-xs font-bold">{item.qty}</span>
+                        <button onClick={() => updateCartQty(item.id, 1)} className="w-6 h-6 bg-white border border-zinc-300 rounded font-bold text-xs flex items-center justify-center">+</button>
+                      </div>
+                    </div>
+                    <button onClick={() => removeFromCart(item.id)} className="text-zinc-400 hover:text-red-600 p-2">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <div className="p-6 bg-zinc-50 border-t border-zinc-200 space-y-4">
+                {/* Coupon input */}
+                <div className="flex gap-2">
+                  <input 
+                    type="text" 
+                    value={couponCodeInput}
+                    onChange={(e) => setCouponCodeInput(e.target.value)}
+                    placeholder="할인 쿠폰 코드 입력 (예: DJE2026)"
+                    className="flex-grow px-3 py-2 rounded-xl border border-zinc-300 text-xs bg-white"
+                  />
+                  <button onClick={handleApplyCoupon} className="bg-zinc-900 hover:bg-black text-white px-4 py-2 rounded-xl text-xs font-bold">
+                    적용
+                  </button>
+                </div>
+                {appliedCoupon && (
+                  <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center justify-between">
+                    <span>쿠폰 적용됨: <strong>{appliedCoupon.code}</strong> ({appliedCoupon.discount}% 할인)</span>
+                    <button onClick={() => setAppliedCoupon(null)} className="text-xs underline">취소</button>
+                  </div>
+                )}
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between text-zinc-600">
+                    <span>상품 합계</span>
+                    <span>{cart.reduce((sum, item) => sum + item.price * item.qty, 0).toLocaleString()}원</span>
+                  </div>
+                  {appliedCoupon && (
+                    <div className="flex justify-between text-emerald-600 font-bold">
+                      <span>쿠폰 할인 ({appliedCoupon.discount}%)</span>
+                      <span>-{calculateCartTotal().discountAmount.toLocaleString()}원</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-black text-base pt-2 border-t border-zinc-200">
+                    <span>최종 결제금액</span>
+                    <span>{calculateCartTotal().total.toLocaleString()}원</span>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={() => setShowPaymentModal(true)}
+                  className="w-full bg-black hover:bg-zinc-800 text-white font-bold py-4 rounded-xl text-sm transition shadow-lg"
+                >
+                  주문하기 / 결제하기
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Payment Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-lg rounded-3xl p-8 space-y-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-black">주문 및 결제</h3>
+              <button onClick={() => setShowPaymentModal(false)} className="text-zinc-400 hover:text-black">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCheckoutSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">수령인 성함</label>
+                <input type="text" placeholder="예: 김대전" required className="w-full px-4 py-3 rounded-xl border border-zinc-300 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">연락처</label>
+                <input type="tel" placeholder="010-0000-0000" required className="w-full px-4 py-3 rounded-xl border border-zinc-300 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">배송 주소</label>
+                <input type="text" placeholder="대전광역시 유성구 ..." required className="w-full px-4 py-3 rounded-xl border border-zinc-300 text-sm" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-2">결제 수단 선택</label>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { id: 'card', label: '신용/체크카드' },
+                    { id: 'naver', label: '네이버페이' },
+                    { id: 'kakao', label: '카카오페이' }
+                  ].map(m => (
+                    <button 
+                      key={m.id}
+                      type="button"
+                      onClick={() => setSelectedPaymentMethod(m.id)}
+                      className={`p-3 rounded-xl border text-xs font-bold transition ${
+                        selectedPaymentMethod === m.id ? 'bg-black text-white border-black' : 'bg-white text-zinc-800 border-zinc-300'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 bg-zinc-50 rounded-2xl flex items-center justify-between font-black text-base">
+                <span>총 결제금액</span>
+                <span>{calculateCartTotal().total.toLocaleString()}원</span>
+              </div>
+
+              <button 
+                type="submit"
+                className="w-full bg-black hover:bg-zinc-800 text-white font-bold py-4 rounded-xl text-sm transition shadow-lg"
+              >
+                {calculateCartTotal().total.toLocaleString()}원 결제 완료하기
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Passcode Modal */}
+      {showAdminPassModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-8 space-y-6 shadow-2xl text-center">
+            <div className="w-12 h-12 bg-zinc-100 rounded-full flex items-center justify-center mx-auto text-zinc-900">
+              <Lock className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-black text-lg">총관리자 인증</h3>
+              <p className="text-xs text-zinc-500">관리자 패스코드를 입력하세요.</p>
+            </div>
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <input 
+                type="password" 
+                value={adminPassInput}
+                onChange={(e) => setAdminPassInput(e.target.value)}
+                placeholder="관리자 코드 입력"
+                required
+                autoFocus
+                className="w-full px-4 py-3 rounded-xl border border-zinc-300 text-center tracking-widest text-lg font-bold"
+              />
+              <div className="flex gap-2">
+                <button 
+                  type="button" 
+                  onClick={() => setShowAdminPassModal(false)}
+                  className="flex-1 bg-zinc-100 hover:bg-zinc-200 py-3 rounded-xl text-xs font-bold transition"
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit" 
+                  className="flex-1 bg-black hover:bg-zinc-800 text-white py-3 rounded-xl text-xs font-bold transition"
+                >
+                  인증하기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Logout Confirmation Modal */}
+      {logoutConfirm && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-8 space-y-6 shadow-2xl text-center">
+            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-black text-lg">관리자 모드 로그아웃</h3>
+              <p className="text-xs text-zinc-500">관리자 모드에서 로그아웃하시겠습니까?</p>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button 
+                onClick={() => setLogoutConfirm(false)}
+                className="flex-1 bg-zinc-100 hover:bg-zinc-200 py-3 rounded-xl text-xs font-bold transition"
+              >
+                취소
+              </button>
+              <button 
+                onClick={handleLogoutAdmin}
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white py-3 rounded-xl text-xs font-bold transition"
+              >
+                로그아웃
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Product Image Editor Modal (Admin Feature) */}
+      {editingProduct && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-4xl rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[90vh]">
+            <div className="w-full md:w-1/2 bg-zinc-900 p-8 flex items-center justify-center relative">
+              <div className="w-64 aspect-[4/5] bg-zinc-950 rounded-2xl overflow-hidden shadow-2xl border border-zinc-800 relative">
+                {renderGarmentSvg(editingProduct.id, editingProduct.customImage)}
+              </div>
+            </div>
+            <div className="w-full md:w-1/2 p-8 flex flex-col justify-between space-y-6 overflow-y-auto">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-black text-lg">상품 이미지 편집 스튜디오</h3>
+                  <button onClick={() => setEditingProduct(null)} className="p-2 text-zinc-400 hover:text-black">
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+                <p className="text-xs text-zinc-500">관리자 전용: 고화질 사진 업로드 또는 필터 보정 후 저장하면 즉시 소비자 화면에 반영됩니다.</p>
+
+                <div className="space-y-3 pt-2">
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">고화질 사진 파일 업로드</label>
+                    <input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files[0];
+                        if (f) {
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            setEditingProduct({ ...editingProduct, customImage: ev.target.result });
+                          };
+                          reader.readAsDataURL(f);
+                        }
+                      }}
+                      className="w-full text-xs text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-black file:text-white hover:file:bg-zinc-800 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-zinc-100">
+                    <label className="block text-xs font-bold text-zinc-700 uppercase">색감 보정 슬라이더</label>
+                    <div>
+                      <div className="flex justify-between text-[10px] text-zinc-500">
+                        <span>밝기 ({editorBrightness}%)</span>
+                      </div>
+                      <input 
+                        type="range" min="50" max="150" value={editorBrightness} 
+                        onChange={(e) => setEditorBrightness(Number(e.target.value))}
+                        className="w-full accent-black"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] text-zinc-500">
+                        <span>대비 ({editorContrast}%)</span>
+                      </div>
+                      <input 
+                        type="range" min="50" max="150" value={editorContrast} 
+                        onChange={(e) => setEditorContrast(Number(e.target.value))}
+                        className="w-full accent-black"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] text-zinc-500">
+                        <span>채도 ({editorSaturate}%)</span>
+                      </div>
+                      <input 
+                        type="range" min="50" max="150" value={editorSaturate} 
+                        onChange={(e) => setEditorSaturate(Number(e.target.value))}
+                        className="w-full accent-black"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4 border-t border-zinc-100">
+                <button 
+                  onClick={() => {
+                    setEditingProduct({ ...editingProduct, customImage: null });
+                    showToast('기본 벡터 일러스트 목업으로 초기화되었습니다.');
+                  }}
+                  className="bg-zinc-100 hover:bg-zinc-200 text-zinc-800 px-4 py-3 rounded-xl font-bold text-xs transition"
+                >
+                  기본 목업 복원
+                </button>
+                <button 
+                  onClick={handleSaveProductEdit}
+                  className="flex-1 bg-black hover:bg-zinc-800 text-white py-3 rounded-xl font-bold text-xs transition shadow-lg"
+                >
+                  저장 및 소비자 공개
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Console (wsm131619) */}
+      {role === 'admin' && showAdminConsole && (
+        <div className="fixed inset-0 z-50 bg-white flex flex-col animate-fade-in">
+          <header className="px-8 py-6 border-b border-zinc-200 flex items-center justify-between bg-zinc-900 text-white">
+            <div className="flex items-center gap-3">
+              <Shield className="w-6 h-6 text-emerald-400" />
+              <div>
+                <h2 className="text-xl font-black">DJe_Leeno 총관리자 콘솔</h2>
+                <p className="text-xs text-zinc-400">실시간 데이터 관리, 일·월 수익 통계, 소비자 파일 확인 및 상품 편집</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <button 
+                onClick={() => setLogoutConfirm(true)}
+                className="bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-4 py-2 rounded-xl text-xs font-bold transition"
+              >
+                관리자 로그아웃
+              </button>
+              <button 
+                onClick={() => setShowAdminConsole(false)}
+                className="p-2 text-zinc-400 hover:text-white rounded-full"
+                aria-label="관리자 콘솔 닫기"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+          </header>
+
+          <div className="flex flex-grow overflow-hidden">
+            {/* Admin Sidebar */}
+            <aside className="w-64 bg-zinc-50 border-r border-zinc-200 p-6 space-y-2 hidden md:block overflow-y-auto">
+              {[
+                { id: 'dashboard', label: '대시보드 & 알림', icon: Bell },
+                { id: 'revenue', label: '일 / 월 수익 통계', icon: DollarSign },
+                { id: 'submissions', label: '소비자 파일 확인', icon: FileText },
+                { id: 'reviews', label: '리뷰 관리', icon: MessageSquare },
+                { id: 'products', label: '상품 및 사이트 편집', icon: Settings }
+              ].map(tab => {
+                const IconComponent = tab.icon;
+                return (
+                  <button 
+                    key={tab.id}
+                    onClick={() => setAdminTab(tab.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition ${
+                      adminTab === tab.id ? 'bg-black text-white shadow-md' : 'text-zinc-600 hover:bg-zinc-200/60'
+                    }`}
+                  >
+                    <IconComponent className="w-4 h-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </aside>
+
+            {/* Admin Content Area */}
+            <main className="flex-grow p-8 overflow-y-auto bg-white space-y-8">
+              {adminTab === 'dashboard' && (
+                <div className="space-y-6">
+                  <h3 className="text-xl font-black">실시간 알림 및 현황</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    <div className="bg-zinc-50 border border-zinc-200 p-6 rounded-2xl space-y-2">
+                      <p className="text-xs text-zinc-500 font-medium">총 매출액</p>
+                      <p className="text-2xl font-black">4,740,000원</p>
+                      <p className="text-[10px] text-emerald-600 font-bold">↑ 전주 대비 +18.4% 상승</p>
+                    </div>
+                    <div className="bg-zinc-50 border border-zinc-200 p-6 rounded-2xl space-y-2">
+                      <p className="text-xs text-zinc-500 font-medium">소비자 디자인 제출</p>
+                      <p className="text-2xl font-black">{submissions.length}건</p>
+                      <p className="text-[10px] text-blue-600 font-bold">실시간 동기화 완료</p>
+                    </div>
+                    <div className="bg-zinc-50 border border-zinc-200 p-6 rounded-2xl space-y-2">
+                      <p className="text-xs text-zinc-500 font-medium">고객 만족도 평점</p>
+                      <p className="text-2xl font-black">4.9 / 5.0</p>
+                      <p className="text-[10px] text-amber-600 font-bold">총 리뷰 {reviews.length}개</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 pt-4">
+                    <h4 className="font-bold text-sm">실시간 시스템 알림</h4>
+                    <div className="space-y-2">
+                      {notifications.map(n => (
+                        <div key={n.id} className="p-4 bg-zinc-50 border border-zinc-200 rounded-xl flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-3">
+                            <Bell className="w-4 h-4 text-emerald-600" />
+                            <div>
+                              <p className="font-bold">{n.title}</p>
+                              <p className="text-zinc-500">{n.desc}</p>
+                            </div>
+                          </div>
+                          <span className="text-zinc-400">{n.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {adminTab === 'revenue' && (
+                <div className="space-y-8">
+                  <h3 className="text-xl font-black">일 / 월 수익 통계</h3>
+                  
+                  {/* Daily Revenue Bar Chart (SVG) */}
+                  <div className="bg-zinc-50 border border-zinc-200 p-6 rounded-3xl space-y-4">
+                    <h4 className="font-bold text-sm">요일별 매출 추이 (최근 7일)</h4>
+                    <div className="h-64 flex items-end gap-4 pt-8 px-4 border-b border-zinc-200">
+                      {revenueData.daily.map((d, i) => {
+                        const maxVal = Math.max(...revenueData.daily.map(x => x.amount));
+                        const heightPct = Math.max(15, (d.amount / maxVal) * 100);
+                        return (
+                          <div key={i} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
+                            <span className="text-[10px] font-bold text-zinc-600 opacity-0 group-hover:opacity-100 transition">
+                              {(d.amount / 10000).toFixed(0)}만
+                            </span>
+                            <div 
+                              className="w-full bg-black rounded-t-lg transition-all duration-500 group-hover:bg-emerald-600"
+                              style={{ height: `${heightPct}%` }}
+                            ></div>
+                            <span className="text-xs font-bold text-zinc-500">{d.day}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Monthly Revenue */}
+                  <div className="bg-zinc-50 border border-zinc-200 p-6 rounded-3xl space-y-4">
+                    <h4 className="font-bold text-sm">월별 누적 매출</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {revenueData.monthly.map((m, i) => (
+                        <div key={i} className="bg-white p-4 rounded-2xl border border-zinc-200 space-y-1">
+                          <p className="text-xs text-zinc-500">{m.month}</p>
+                          <p className="text-xl font-black">{m.amount.toLocaleString()}원</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {adminTab === 'submissions' && (
+                <div className="space-y-6">
+                  <h3 className="text-xl font-black">소비자 디자인 파일 확인 창</h3>
+                  <div className="space-y-4">
+                    {submissions.map(sub => (
+                      <div key={sub.id} className="p-6 bg-zinc-50 border border-zinc-200 rounded-2xl space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-base">{sub.title}</span>
+                              <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                                sub.status === '승인됨' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                              }`}>{sub.status}</span>
+                            </div>
+                            <p className="text-xs text-zinc-500 mt-1">제출자: {sub.name} · {sub.date} · 용량: {sub.size}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <button 
+                              onClick={() => showToast(`"${sub.title}" 원본 파일 다운로드가 시작되었습니다.`)}
+                              className="bg-black text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-zinc-800 transition flex items-center gap-1.5"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>원본 다운로드</span>
+                            </button>
+                            <button 
+                              onClick={() => {
+                                const newStatus = sub.status === '승인됨' ? '검토중' : '승인됨';
+                                setSubmissions(prev => prev.map(s => s.id === sub.id ? { ...s, status: newStatus } : s));
+                                showToast(`제출 상태가 "${newStatus}"(으)로 변경되었습니다.`);
+                              }}
+                              className="bg-zinc-200 hover:bg-zinc-300 text-zinc-800 px-3 py-2 rounded-xl text-xs font-bold transition"
+                            >
+                              상태 변경
+                            </button>
+                          </div>
+                        </div>
+
+                        {sub.feedback && (
+                          <div className="p-3 bg-white rounded-xl border border-zinc-200 text-xs">
+                            <p className="font-bold text-zinc-700">관리자 피드백:</p>
+                            <p className="text-zinc-600">{sub.feedback}</p>
+                          </div>
+                        )}
+
+                        <div className="pt-2 border-t border-zinc-200 flex items-center justify-between">
+                          <button 
+                            onClick={() => {
+                              const fb = prompt('소비자에게 남길 피드백을 입력하세요:', sub.feedback);
+                              if (fb !== null) {
+                                setSubmissions(prev => prev.map(s => s.id === sub.id ? { ...s, feedback: fb } : s));
+                                showToast('피드백이 저장되었습니다.');
+                              }
+                            }}
+                            className="text-xs text-blue-600 font-bold hover:underline"
+                          >
+                            + 피드백 남기기
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setSubmissions(prev => prev.filter(s => s.id !== sub.id));
+                              showToast('제출 도안이 삭제되었습니다.', 'warning');
+                            }}
+                            className="text-xs text-red-600 font-bold hover:underline"
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {adminTab === 'reviews' && (
+                <div className="space-y-6">
+                  <h3 className="text-xl font-black">리뷰 관리 창</h3>
+                  <div className="space-y-4">
+                    {reviews.map(rev => (
+                      <div key={rev.id} className="p-6 bg-zinc-50 border border-zinc-200 rounded-2xl space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="font-bold text-sm">{rev.author}</span>
+                            <span className="text-xs text-zinc-400 ml-2">({rev.product})</span>
+                          </div>
+                          <span className="text-amber-500 text-sm">{'⭐'.repeat(rev.rating)}</span>
+                        </div>
+                        <p className="text-sm text-zinc-800">{rev.text}</p>
+                        {rev.reply && (
+                          <div className="p-3 bg-white rounded-xl border border-zinc-200 text-xs">
+                            <p className="font-bold">공식 답변: {rev.reply}</p>
+                          </div>
+                        )}
+                        <div className="flex gap-3 text-xs pt-2">
+                          <button 
+                            onClick={() => {
+                              const r = prompt('답변 입력:', rev.reply);
+                              if (r !== null) {
+                                setReviews(prev => prev.map(x => x.id === rev.id ? { ...x, reply: r } : x));
+                                showToast('답변이 등록되었습니다.');
+                              }
+                            }}
+                            className="text-blue-600 font-bold hover:underline"
+                          >
+                            답변 작성/수정
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setReviews(prev => prev.map(x => x.id === rev.id ? { ...x, hidden: !x.hidden } : x));
+                              showToast(rev.hidden ? '복원됨' : '숨김 처리됨');
+                            }}
+                            className="text-amber-600 font-bold hover:underline"
+                          >
+                            {rev.hidden ? '숨김 해제' : '숨기기'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {adminTab === 'products' && (
+                <div className="space-y-6">
+                  <h3 className="text-xl font-black">상품 및 사이트 편집</h3>
+                  <p className="text-xs text-zinc-500">각 상품의 이미지를 편집하거나 가격을 관리할 수 있습니다.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    {products.map(p => (
+                      <div key={p.id} className="p-6 bg-zinc-50 border border-zinc-200 rounded-2xl flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-16 h-16 bg-white rounded-xl overflow-hidden border border-zinc-200 shrink-0">
+                            {renderGarmentSvg(p.id, p.customImage)}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-sm">{p.name}</h4>
+                            <p className="text-xs font-black mt-1">{p.price.toLocaleString()}원</p>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={() => setEditingProduct(p)}
+                          className="bg-black hover:bg-zinc-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>이미지 편집</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </main>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-out Mobile / Drawer Menu */}
+      {isDrawerOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fade-in">
+          <div className="bg-white w-4/5 max-w-sm h-full flex flex-col justify-between shadow-2xl p-6">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+                <span className="font-graffiti text-2xl">DJe_Leeno</span>
+                <button onClick={() => setIsDrawerOpen(false)} className="p-2 text-zinc-400 hover:text-black">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <nav className="space-y-4 text-sm font-bold text-zinc-800">
+                <button 
+                  onClick={() => { setActiveTab('shop'); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition"
+                >
+                  SHOP (상품 목록)
+                </button>
+                <button 
+                  onClick={() => { setActiveTab('studio'); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition"
+                >
+                  커스텀 디자인 스튜디오
+                </button>
+                <button 
+                  onClick={() => { setActiveTab('reels'); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition"
+                >
+                  릴스 룩북
+                </button>
+                <button 
+                  onClick={() => { setActiveTab('reviews'); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition"
+                >
+                  리뷰 관리
+                </button>
+                <button 
+                  onClick={() => { setShowTrendingModal(true); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition flex items-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-500" />
+                  <span>오늘의 인기 코디</span>
+                </button>
+                <button 
+                  onClick={() => { setShowAttendanceModal(true); setIsDrawerOpen(false); }} 
+                  className="w-full text-left py-2 hover:text-emerald-600 transition flex items-center gap-2"
+                >
+                  <Award className="w-4 h-4 text-purple-500" />
+                  <span>출석 체크</span>
+                </button>
+              </nav>
+            </div>
+
+            <div className="pt-6 border-t border-zinc-200 space-y-3">
+              {role === 'consumer' ? (
+                <button 
+                  onClick={() => { setShowAdminPassModal(true); setIsDrawerOpen(false); }}
+                  className="w-full bg-zinc-100 hover:bg-zinc-200 text-zinc-900 py-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>총관리자 로그인</span>
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-bold text-center">
+                    총관리자 모드 활성화됨
+                  </div>
+                  <button 
+                    onClick={() => { setShowAdminConsole(true); setIsDrawerOpen(false); }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-bold transition"
+                  >
+                    관리자 콘솔 열기
+                  </button>
+                  <button 
+                    onClick={() => { setLogoutConfirm(true); setIsDrawerOpen(false); }}
+                    className="w-full bg-zinc-800 hover:bg-zinc-700 text-white py-3 rounded-xl text-xs font-bold transition"
+                  >
+                    관리자 로그아웃
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Instagram / 총관리자 Modal */}
+      {showInstaModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-8 space-y-6 shadow-2xl text-center">
+            <div className="w-16 h-16 bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 text-white rounded-3xl flex items-center justify-center mx-auto shadow-lg">
+              <Instagram className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-black text-xl">총관리자 공식 채널</h3>
+              <p className="text-xs text-zinc-500">DJe_Leeno 브랜드 총괄 및 커스텀 문의</p>
+              <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 font-mono font-bold text-sm text-zinc-900">
+                @judungiori
+              </div>
+            </div>
+            <div className="space-y-2">
+              <button 
+                onClick={() => {
+                  navigator.clipboard.writeText('@judungiori');
+                  setInstaCopied(true);
+                  setTimeout(() => setInstaCopied(false), 2000);
+                  showToast('인스타그램 ID가 클립보드에 복사되었습니다.');
+                }}
+                className="w-full bg-black hover:bg-zinc-800 text-white py-3.5 rounded-xl text-xs font-bold transition"
+              >
+                {instaCopied ? '복사 완료! ✨' : '@judungiori 아이디 복사하기'}
+              </button>
+              <button 
+                onClick={() => setShowInstaModal(false)}
+                className="w-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 py-3 rounded-xl text-xs font-bold transition"
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 오늘의 인기 코디 Modal */}
+      {showTrendingModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-lg rounded-3xl p-8 space-y-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-500" />
+                <h3 className="font-black text-xl">오늘의 인기 코디</h3>
+              </div>
+              <button onClick={() => setShowTrendingModal(false)} className="text-zinc-400 hover:text-black">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="space-y-4 text-xs text-zinc-600 leading-relaxed">
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200 space-y-2">
+                <p className="font-bold text-black text-sm">🔥 엑스포 타워 후디 + 와이드 데님 셋업</p>
+                <p>대전 엑스포 광장 야경 스폿에서 가장 반응이 좋은 시그니처 스트릿 스타일입니다. 오버사이즈 핏으로 연출해보세요.</p>
+              </div>
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200 space-y-2">
+                <p className="font-bold text-black text-sm">🌿 한밭수목원 에코 그린 코디</p>
+                <p>세이지 그린 컬러 후디와 베이지 카고 팬츠의 조화로 자연 친화적이면서도 트렌디한 무드를 완성합니다.</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => setShowTrendingModal(false)}
+              className="w-full bg-black hover:bg-zinc-800 text-white py-3.5 rounded-xl text-xs font-bold transition"
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 출석 체크 Modal */}
+      {showAttendanceModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-md rounded-3xl p-8 space-y-6 shadow-2xl text-center">
+            <div className="w-16 h-16 bg-purple-100 text-purple-600 rounded-3xl flex items-center justify-center mx-auto shadow-lg">
+              <Award className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-black text-xl">매일 출석체크 이벤트</h3>
+              <p className="text-xs text-zinc-500">오늘 출석하고 15% 할인 쿠폰을 받아가세요!</p>
+            </div>
+            <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200">
+              <p className="font-bold text-sm text-zinc-800">
+                {attendanceChecked ? '✨ 오늘 출석 완료! (15% 쿠폰 지급됨)' : '아직 오늘의 출석체크를 하지 않았습니다.'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button 
+                onClick={() => {
+                  if (attendanceChecked) {
+                    showToast('이미 오늘 출석체크를 완료하셨습니다.', 'warning');
+                    return;
+                  }
+                  setAttendanceChecked(true);
+                  triggerCouponAlert('🎁 출석체크 보상 쿠폰 지급!', 'ATTEND15 코드로 15 할인 혜택을 받으세요.');
+                  setShowAttendanceModal(false);
+                }}
+                disabled={attendanceChecked}
+                className="w-full bg-purple-600 hover:bg-purple-500 disabled:bg-zinc-300 text-white py-3.5 rounded-xl text-xs font-bold transition shadow-lg"
+              >
+                {attendanceChecked ? '출석 완료됨' : '오늘 출석하고 쿠폰 받기'}
+              </button>
+              <button 
+                onClick={() => setShowAttendanceModal(false)}
+                className="w-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 py-3 rounded-xl text-xs font-bold transition"
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
